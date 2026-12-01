@@ -5,7 +5,8 @@ namespace Fedale\SettingBundle\Bridge\Doctrine\Repository;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use Fedale\SettingBundle\Bridge\Doctrine\Entity\Setting;
-use Fedale\SettingBundle\Contract\SettingStorageInterface;
+use Fedale\SettingBundle\Contract\ManageableSettingStorageInterface;
+use Fedale\SettingBundle\Contract\StoredSetting;
 
 /**
  * Storage Doctrine dei settings. Implementa SettingStorageInterface, cosi'
@@ -13,7 +14,7 @@ use Fedale\SettingBundle\Contract\SettingStorageInterface;
  *
  * @extends ServiceEntityRepository<Setting>
  */
-final class SettingRepository extends ServiceEntityRepository implements SettingStorageInterface
+final class SettingRepository extends ServiceEntityRepository implements ManageableSettingStorageInterface
 {
     public function __construct(ManagerRegistry $registry)
     {
@@ -37,6 +38,45 @@ final class SettingRepository extends ServiceEntityRepository implements Setting
     public function findOneByTenantAndName(int $tenantId, string $name): ?Setting
     {
         return $this->findOneBy(['tenantId' => $tenantId, 'name' => $name]);
+    }
+
+    public function all(?int $tenantId = null): array
+    {
+        $settings = $this->findBy(null === $tenantId ? [] : ['tenantId' => $tenantId], ['tenantId' => 'ASC', 'name' => 'ASC']);
+
+        return array_map(self::stored(...), $settings);
+    }
+
+    public function findSetting(int $tenantId, string $name): ?StoredSetting
+    {
+        $setting = $this->findOneByTenantAndName($tenantId, $name);
+
+        return null === $setting ? null : self::stored($setting);
+    }
+
+    public function setActive(int $tenantId, string $name, bool $active): bool
+    {
+        $setting = $this->findOneByTenantAndName($tenantId, $name);
+        if (null === $setting) {
+            return false;
+        }
+        $setting->setActive($active);
+        $this->getEntityManager()->flush();
+
+        return true;
+    }
+
+    public function delete(int $tenantId, string $name): bool
+    {
+        $setting = $this->findOneByTenantAndName($tenantId, $name);
+        if (null === $setting) {
+            return false;
+        }
+        $em = $this->getEntityManager();
+        $em->remove($setting);
+        $em->flush();
+
+        return true;
     }
 
     public function loadTenant(int $tenantId): array
@@ -74,5 +114,17 @@ final class SettingRepository extends ServiceEntityRepository implements Setting
         $em = $this->getEntityManager();
         $em->persist($setting);
         $em->flush();
+    }
+
+    private static function stored(Setting $setting): StoredSetting
+    {
+        return new StoredSetting(
+            $setting->getTenantId(),
+            $setting->getName(),
+            $setting->getCastedValue(),
+            $setting->getType(),
+            $setting->isActive(),
+            $setting->getUpdatedAt(),
+        );
     }
 }

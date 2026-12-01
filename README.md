@@ -478,6 +478,50 @@ Implement `Fedale\SettingBundle\Scoped\Store\ScopedStoreInterface` and point
 `fedale_setting.scoped.store` at the service id. The store persists strings and
 does not know the setting types; the bundle wraps it in the PSR-6 cache.
 
+## Administration
+
+A page or a command that manages the stored settings (list, change, deactivate, delete) has two
+services. Both need a storage that can list: the Doctrine ones can; a custom one implements the
+optional interfaces below, or the services say so with `isSupported()`.
+
+### Free-form settings: `SettingsAdminInterface`
+
+Implemented by `SettingsManager`, next to `SettingsManagerInterface`. Values are still written with
+`set()`, which validates them; every change invalidates the cache of its tenant.
+
+```php
+use Fedale\SettingBundle\Contract\SettingsAdminInterface;
+
+$admin->isSupported();                       // the storage implements ManageableSettingStorageInterface
+$admin->all();                               // list<StoredSetting>, every tenant, active or not
+$admin->all(12);                             // one tenant's
+$admin->find('general.title', 12);           // ?StoredSetting: value, type, active, updatedAt; no fallback
+$admin->setActive('general.title', false);   // kept, not read: the tenant falls back to tenant 0
+$admin->delete('general.title', 12);         // false when there was none
+```
+
+A custom storage implements `ManageableSettingStorageInterface` (`all()`, `findSetting()`,
+`setActive()`, `delete()`) on top of `SettingStorageInterface`.
+
+### Scoped settings: `ScopedSettingsAdmin`
+
+Lists the values stored, with their definitions, and removes one even when its definition is gone
+(`ScopedSettingsWriter` refuses an unknown key). Values are still set with the writer, which checks
+them.
+
+```php
+use Fedale\SettingBundle\Scoped\Scope;
+use Fedale\SettingBundle\Scoped\ScopedSettingsAdmin;
+
+$admin->isSupported();                       // the store lists (ListableScopedStoreInterface)
+$admin->all(tenantId: 5, namespace: 'gridview.ui'); // list<StoredScopedSetting>, both filters optional
+$admin->definition($stored);                 // ?SettingDefinitionInterface: null for an orphan
+$admin->remove('gridview.ui', new Scope('grid', 'users'), 'renderer', 5); // that scope inherits again
+```
+
+A custom store implements `ListableScopedStoreInterface` (`supportsListing()`, `all()`);
+`CachingScopedStore` lists through the store it wraps, uncached.
+
 ## Cache
 
 The `settings.0` and `settings.{tenantId}` layers are cached separately and merged

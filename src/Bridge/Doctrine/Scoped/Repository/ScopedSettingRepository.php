@@ -7,7 +7,8 @@ use Doctrine\Persistence\ManagerRegistry;
 use Fedale\SettingBundle\Bridge\Doctrine\Scoped\Entity\ScopedSetting;
 use Fedale\SettingBundle\Scoped\Scope;
 use Fedale\SettingBundle\Scoped\ScopeChain;
-use Fedale\SettingBundle\Scoped\Store\ScopedStoreInterface;
+use Fedale\SettingBundle\Scoped\Store\ListableScopedStoreInterface;
+use Fedale\SettingBundle\Scoped\StoredScopedSetting;
 
 /**
  * Doctrine store of scoped settings, on the dedicated `setting_scoped` table.
@@ -16,7 +17,7 @@ use Fedale\SettingBundle\Scoped\Store\ScopedStoreInterface;
  *
  * @extends ServiceEntityRepository<ScopedSetting>
  */
-final class ScopedSettingRepository extends ServiceEntityRepository implements ScopedStoreInterface
+final class ScopedSettingRepository extends ServiceEntityRepository implements ListableScopedStoreInterface
 {
     public function __construct(ManagerRegistry $registry)
     {
@@ -51,6 +52,34 @@ final class ScopedSettingRepository extends ServiceEntityRepository implements S
         }
 
         return $result;
+    }
+
+    public function supportsListing(): bool
+    {
+        return true;
+    }
+
+    public function all(?int $tenantId = null, ?string $namespace = null): array
+    {
+        $criteria = [];
+        if (null !== $tenantId) {
+            $criteria['tenantId'] = $tenantId;
+        }
+        if (null !== $namespace) {
+            $criteria['namespace'] = $namespace;
+        }
+
+        return array_map(
+            static fn (ScopedSetting $setting): StoredScopedSetting => new StoredScopedSetting(
+                $setting->getTenantId(),
+                $setting->getNamespace(),
+                new Scope($setting->getLevel(), '' === $setting->getScopeId() ? null : $setting->getScopeId()),
+                $setting->getSettingKey(),
+                $setting->getValue(),
+                $setting->getUpdatedAt(),
+            ),
+            $this->findBy($criteria, ['tenantId' => 'ASC', 'namespace' => 'ASC', 'level' => 'ASC', 'scopeId' => 'ASC', 'settingKey' => 'ASC']),
+        );
     }
 
     public function save(string $namespace, Scope $scope, int $tenantId, array $values): void

@@ -13,7 +13,7 @@ use Psr\Cache\CacheItemPoolInterface;
  * scope without values would hit the store on each request. A save invalidates
  * the single item it touches.
  */
-final class CachingScopedStore implements ScopedStoreInterface
+final class CachingScopedStore implements ListableScopedStoreInterface
 {
     private const CACHE_PREFIX = 'settings_scoped.';
 
@@ -84,6 +84,19 @@ final class CachingScopedStore implements ScopedStoreInterface
         $this->cache->commit();
 
         return $result;
+    }
+
+    public function supportsListing(): bool
+    {
+        return $this->inner instanceof ListableScopedStoreInterface && $this->inner->supportsListing();
+    }
+
+    /**
+     * The inner store's listing, not cached: an administration page wants what is stored.
+     */
+    public function all(?int $tenantId = null, ?string $namespace = null): array
+    {
+        return $this->inner instanceof ListableScopedStoreInterface ? $this->inner->all($tenantId, $namespace) : [];
     }
 
     public function save(string $namespace, Scope $scope, int $tenantId, array $values): void

@@ -4,12 +4,14 @@ namespace Fedale\SettingBundle\Tests\DependencyInjection;
 
 use Fedale\SettingBundle\Bridge\Doctrine\Repository\SettingRepository;
 use Fedale\SettingBundle\Bridge\Doctrine\Scoped\Repository\ScopedSettingRepository;
+use Fedale\SettingBundle\Contract\SettingsAdminInterface;
 use Fedale\SettingBundle\Contract\SettingsManagerInterface;
 use Fedale\SettingBundle\Contract\SettingStorageInterface;
 use Fedale\SettingBundle\Contract\SettingValidatorInterface;
 use Fedale\SettingBundle\Contract\TenantProviderInterface;
 use Fedale\SettingBundle\FedaleSettingBundle;
 use Fedale\SettingBundle\Manager\SettingsManager;
+use Fedale\SettingBundle\Scoped\ScopedSettingsAdmin;
 use Fedale\SettingBundle\Scoped\ScopedSettingsResolver;
 use Fedale\SettingBundle\Scoped\ScopedSettingsWriter;
 use Fedale\SettingBundle\Scoped\SettingDefinitionInterface;
@@ -164,6 +166,15 @@ final class BundleExtensionTest extends TestCase
         self::assertSame(ScopedSettingRepository::class, (string) $args[0]);
         self::assertSame('app.my_pool', (string) $args[1]);
         self::assertSame(60, $args[2]);
+    }
+
+    public function testTheAdministrationServicesAreWired(): void
+    {
+        $container = $this->load(['scoped' => ['store' => 'doctrine']]);
+
+        self::assertSame(SettingsManager::class, (string) $container->getAlias(SettingsAdminInterface::class));
+        $args = $container->getDefinition(ScopedSettingsAdmin::class)->getArguments();
+        self::assertSame(ScopedStoreInterface::class, (string) $args[0]);
     }
 
     public function testCustomScopedStore(): void
