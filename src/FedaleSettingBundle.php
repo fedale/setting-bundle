@@ -5,12 +5,14 @@ namespace Fedale\SettingBundle;
 use Fedale\SettingBundle\Bridge\Doctrine\Repository\SettingRepository;
 use Fedale\SettingBundle\Bridge\Doctrine\Scoped\Repository\ScopedSettingRepository;
 use Fedale\SettingBundle\Bridge\Twig\SettingsExtension;
+use Fedale\SettingBundle\Contract\SettingsAdminInterface;
 use Fedale\SettingBundle\Contract\SettingsManagerInterface;
 use Fedale\SettingBundle\Contract\SettingStorageInterface;
 use Fedale\SettingBundle\Contract\SettingValidatorInterface;
 use Fedale\SettingBundle\Contract\TenantProviderInterface;
 use Fedale\SettingBundle\Manager\SettingsManager;
 use Fedale\SettingBundle\Scoped\ScopedSettingsResolver;
+use Fedale\SettingBundle\Scoped\ScopedSettingsAdmin;
 use Fedale\SettingBundle\Scoped\ScopedSettingsWriter;
 use Fedale\SettingBundle\Scoped\SettingDefinitionInterface;
 use Fedale\SettingBundle\Scoped\SettingDefinitionRegistry;
@@ -218,6 +220,8 @@ final class FedaleSettingBundle extends AbstractBundle
 
         $container->services()
             ->alias(SettingsManagerInterface::class, SettingsManager::class);
+        $container->services()
+            ->alias(SettingsAdminInterface::class, SettingsManager::class);
 
         $this->loadScoped($config, $container, $builder, $poolId);
 
@@ -281,6 +285,13 @@ final class FedaleSettingBundle extends AbstractBundle
             ])
             ->tag('kernel.reset', ['method' => 'reset'])
             ->tag('monolog.logger', ['channel' => 'fedale_setting']);
+
+        $services->set(ScopedSettingsAdmin::class)
+            ->args([
+                service(ScopedStoreInterface::class),
+                service(SettingDefinitionRegistry::class),
+                service(ScopedSettingsResolver::class),
+            ]);
 
         $services->set(ScopedSettingsWriter::class)
             ->args([

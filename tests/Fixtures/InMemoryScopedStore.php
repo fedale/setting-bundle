@@ -2,6 +2,8 @@
 
 namespace Fedale\SettingBundle\Tests\Fixtures;
 
+use Fedale\SettingBundle\Scoped\Store\ListableScopedStoreInterface;
+use Fedale\SettingBundle\Scoped\StoredScopedSetting;
 use Fedale\SettingBundle\Scoped\Scope;
 use Fedale\SettingBundle\Scoped\ScopeChain;
 use Fedale\SettingBundle\Scoped\Store\ScopedStoreInterface;
@@ -10,7 +12,7 @@ use Fedale\SettingBundle\Scoped\Store\ScopedStoreInterface;
  * In-memory scoped store for tests. Records every load() call to check the
  * effect of the caches.
  */
-final class InMemoryScopedStore implements ScopedStoreInterface
+final class InMemoryScopedStore implements ListableScopedStoreInterface
 {
     /** @var list<array{namespace: string, scopes: list<string>, tenants: list<int>}> */
     public array $loads = [];
@@ -20,7 +22,36 @@ final class InMemoryScopedStore implements ScopedStoreInterface
      */
     public function __construct(
         public array $data = [],
+        public bool $listable = true,
     ) {
+    }
+
+    public function supportsListing(): bool
+    {
+        return $this->listable;
+    }
+
+    public function all(?int $tenantId = null, ?string $namespace = null): array
+    {
+        $all = [];
+        foreach ($this->data as $ns => $tenants) {
+            if (null !== $namespace && $ns !== $namespace) {
+                continue;
+            }
+            foreach ($tenants as $tenant => $scopes) {
+                if (null !== $tenantId && $tenant !== $tenantId) {
+                    continue;
+                }
+                foreach ($scopes as $scope => $bag) {
+                    [$level, $id] = array_pad(explode(':', $scope, 2), 2, null);
+                    foreach ($bag as $key => $value) {
+                        $all[] = new StoredScopedSetting($tenant, $ns, new Scope($level, $id), $key, $value);
+                    }
+                }
+            }
+        }
+
+        return $all;
     }
 
     public function load(string $namespace, ScopeChain $chain, array $tenantIds): array
